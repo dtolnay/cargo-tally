@@ -77,7 +77,7 @@ pub(crate) fn parse() -> Opt {
     );
 
     let mut args: Vec<_> = env::args_os().collect();
-    if let Some(first) = args.get_mut(0) {
+    if let Some(first) = args.first_mut() {
         *first = OsString::from("cargo-tally");
     }
     if args.get(1).map(OsString::as_os_str) == Some(OsStr::new("tally")) {
