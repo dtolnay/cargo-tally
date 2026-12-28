@@ -139,7 +139,7 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
     let allocators = Process::new_vector(jobs, refill);
     let other = Box::new(());
     timely::communication::initialize_from(allocators, other, move |allocator| {
-        let mut worker = Worker::new(WorkerConfig::default(), allocator);
+        let mut worker = Worker::new(WorkerConfig::default(), allocator, None);
         set_timely_worker_log(&worker);
 
         let mut queries = InputSession::<DateTime, Query, Present>::new();
@@ -221,6 +221,7 @@ fn set_timely_worker_log(worker: &Worker<Process>) {
 
     worker
         .log_register()
+        .unwrap()
         .insert::<TimelyEventBuilder, _>("timely", {
             let writer = EventWriter::new(stream);
             let mut logger = BatchLogger::new(writer);
