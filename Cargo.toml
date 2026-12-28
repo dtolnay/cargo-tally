@@ -14,15 +14,12 @@ rust-version = "1.100"
 path = "src/hidden.rs"
 
 [dependencies]
-abomonation = "0.7"
 anyhow = "1.0.79"
-atomic-take = "1.0"
 bytesize = "2"
 cargo-subcommand-metadata = "0.1"
 chrono = "0.4.35"
 clap = { version = "4", features = ["deprecated"] }
 db-dump = "0.11"
-differential-dataflow = { version = "0.26.1", default-features = false }
 foldhash = "0.2"
 minipre = "0.2"
 num_cpus = "1.0"
@@ -30,11 +27,9 @@ opener = "0.9"
 ref-cast = "1.0"
 regex = { version = "1.9.2", default-features = false, features = ["perf", "std"] }
 semver = "1.0"
-serde = { package = "serde_core", version = "1.0.220" }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 termcolor = "1.1"
 thiserror = "2"
-timely = { version = "0.32.0", default-features = false }
 typed-arena = "2.0"
 
 [package.metadata.docs.rs]

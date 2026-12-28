@@ -37,6 +37,10 @@ where
         (*self).into_iter()
     }
 
+    pub fn as_slice(&self) -> &'static [T] {
+        self.contents
+    }
+
     pub fn iter_ref(&self) -> impl Iterator<Item = &'static T> {
         self.contents.iter()
     }
