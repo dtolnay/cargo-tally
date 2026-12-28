@@ -37,6 +37,9 @@ thiserror = "2"
 timely = { version = "0.19.0", default-features = false }
 typed-arena = "2.0"
 
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+lgalloc = "0.7"
+
 [target.'cfg(any())'.dependencies]
 columnar_derive = "=0.2.2"
 
