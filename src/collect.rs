@@ -2,7 +2,7 @@ use differential_dataflow::collection::vec::Collection;
 use differential_dataflow::difference::Semigroup;
 use std::mem;
 use std::sync::{Arc, Mutex, PoisonError};
-use timely::dataflow::Scope;
+use timely::progress::Timestamp;
 
 pub(crate) trait Collect<T> {
     fn collect_into(self, result: &Emitter<T>);
@@ -44,13 +44,13 @@ where
     }
 }
 
-impl<G, D, R> Collect<(D, G::Timestamp, R)> for Collection<G, D, R>
+impl<T, D, R> Collect<(D, T, R)> for Collection<'_, T, D, R>
 where
-    G: Scope,
+    T: Timestamp,
     D: Clone,
     R: Semigroup + 'static,
 {
-    fn collect_into(self, result: &Emitter<(D, G::Timestamp, R)>) {
+    fn collect_into(self, result: &Emitter<(D, T, R)>) {
         let out = Arc::clone(&result.out);
         self.inspect_batch(move |_timestamp, slice| {
             out.lock()
