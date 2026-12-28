@@ -98,16 +98,6 @@ $ cargo install cargo-tally
 
 <br>
 
-## Credits
-
-The implementation is powered by [differential-dataflow].
-
-<img src="https://raw.github.com/dtolnay/cargo-tally/72612d2290b0ab564fdc6e332bb69f556e1bb41b/ddshow.svg">
-
-[differential-dataflow]: https://github.com/TimelyDataflow/differential-dataflow
-
-<br>
-
 #### License
 
 <sup>
