@@ -42,7 +42,7 @@ pub mod version;
 use crate::arena::Slice;
 use crate::dependency::DependencyKind;
 use crate::feature::{DefaultFeatures, FeatureEnables, FeatureId, FeatureNames};
-use crate::id::{CrateId, DependencyId, QueryId, VersionId};
+use crate::id::{CrateId, QueryId, VersionId};
 use crate::matrix::Matrix;
 use crate::timestamp::DateTime;
 use crate::version::{Version, VersionReq};
@@ -65,7 +65,6 @@ pub struct Release {
 
 #[derive(Copy, Clone, Debug)]
 pub struct Dependency {
-    pub id: DependencyId,
     pub version_id: VersionId,
     pub crate_id: CrateId,
     pub req: VersionReq,

@@ -8,26 +8,29 @@ use std::sync::OnceLock;
 use std::sync::{Mutex, PoisonError};
 use typed_arena::Arena;
 
+/// An immutable arena-allocated slice, represented as a thin pointer to the
+/// (arena-allocated) wide pointer, to keep the many structs containing one
+/// small.
 #[derive(Ord, PartialOrd, Eq, PartialEq, Hash)]
 pub struct Slice<T: 'static> {
-    contents: &'static [T],
+    contents: &'static &'static [T],
 }
+
+struct Header<T: 'static>(&'static [T]);
 
 impl<T> Slice<T>
 where
     T: 'static,
 {
-    pub const EMPTY: Self = Slice { contents: &[] };
+    pub const EMPTY: Self = Slice {
+        contents: &(&[] as &[T]),
+    };
 
     pub fn new(slice: &[T]) -> Self
     where
-        T: Send + Clone,
+        T: Send + Sync + Clone,
     {
         slice.iter().cloned().collect()
-    }
-
-    pub const fn from(contents: &'static [T]) -> Self {
-        Slice { contents }
     }
 
     pub fn iter(&self) -> impl Iterator<Item = T>
@@ -63,7 +66,7 @@ where
 
 impl<T> FromIterator<T> for Slice<T>
 where
-    T: 'static + Send + Clone,
+    T: 'static + Send + Sync + Clone,
 {
     fn from_iter<I>(iter: I) -> Self
     where
@@ -84,8 +87,19 @@ where
             .entry(TypeId::of::<T>())
             .or_insert_with(|| Box::new(Arena::<T>::new()));
         let arena = unsafe { &*(ptr::from_ref::<dyn Send>(&**arena).cast::<Arena<T>>()) };
+        let contents: &'static [T] = arena.alloc_extend(iter);
+        if contents.is_empty() {
+            return Slice::EMPTY;
+        }
+
+        let headers: &Box<dyn Send> = map
+            .entry(TypeId::of::<Header<T>>())
+            .or_insert_with(|| Box::new(Arena::<Header<T>>::new()));
+        let headers =
+            unsafe { &*(ptr::from_ref::<dyn Send>(&**headers).cast::<Arena<Header<T>>>()) };
+        let header: &'static Header<T> = headers.alloc(Header(contents));
         Slice {
-            contents: arena.alloc_extend(iter),
+            contents: &header.0,
         }
     }
 }
