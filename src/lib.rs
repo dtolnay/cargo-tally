@@ -41,6 +41,7 @@ mod impls;
 pub mod matrix;
 pub(crate) mod max;
 pub(crate) mod present;
+mod prune;
 pub mod timestamp;
 pub mod version;
 
@@ -120,7 +121,9 @@ struct Input {
     queries: Vec<Query>,
 }
 
-pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) -> Matrix {
+pub fn run(mut db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) -> Matrix {
+    prune::prune(&mut db_dump, transitive, queries);
+
     let num_queries = queries.len();
     let queries = queries.to_owned();
     let input = AtomicTake::new(Input { db_dump, queries });
