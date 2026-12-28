@@ -49,7 +49,7 @@ impl<G, D, R> Collect<(D, G::Timestamp, R)> for Collection<G, D, R>
 where
     G: Scope,
     D: Data,
-    R: Semigroup,
+    R: Semigroup + 'static,
     G::Timestamp: Data,
 {
     fn collect_into(&self, result: &Emitter<(D, G::Timestamp, R)>) {

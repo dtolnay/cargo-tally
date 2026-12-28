@@ -1,7 +1,7 @@
 use crate::hint::TypeHint;
 use crate::present::Present;
 use differential_dataflow::collection::Collection;
-use differential_dataflow::difference::{Multiply, Semigroup};
+use differential_dataflow::difference::{IsZero, Multiply, Semigroup};
 use differential_dataflow::lattice::Lattice;
 use differential_dataflow::operators::CountTotal;
 use differential_dataflow::ExchangeData;
@@ -23,7 +23,7 @@ where
     G: Scope,
     K: Clone + ExchangeData + Hash,
     V: Clone + Ord + ExchangeData + Debug,
-    R: Semigroup,
+    R: Semigroup + 'static,
     Max<V>: Multiply<R, Output = Max<V>>,
     G::Timestamp: TotalOrder + Lattice,
 {
@@ -59,7 +59,12 @@ where
             self.value = rhs.value.clone();
         }
     }
+}
 
+impl<T> IsZero for Max<T>
+where
+    T: Ord + Clone + Debug + 'static,
+{
     fn is_zero(&self) -> bool {
         false
     }

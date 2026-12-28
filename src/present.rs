@@ -1,4 +1,4 @@
-use differential_dataflow::difference::{Multiply, Semigroup};
+use differential_dataflow::difference::{IsZero, Multiply, Semigroup};
 
 #[derive(Clone, Ord, PartialOrd, Eq, PartialEq, Debug)]
 pub(crate) struct Present;
@@ -7,7 +7,9 @@ impl Semigroup for Present {
     fn plus_equals(&mut self, rhs: &Present) {
         let _ = rhs;
     }
+}
 
+impl IsZero for Present {
     fn is_zero(&self) -> bool {
         false
     }
