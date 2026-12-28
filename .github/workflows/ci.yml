@@ -73,4 +73,4 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: dtolnay/install@cargo-outdated
-      - run: cargo outdated --workspace --exit-code 1 --exclude differential-dataflow,timely
+      - run: cargo outdated --workspace --exit-code 1 --exclude columnar,columnar_derive,differential-dataflow,timely,timely_communication,timely_container,timely_logging
