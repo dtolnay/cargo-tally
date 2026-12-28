@@ -133,7 +133,7 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
         logic: Arc::new(refill::new),
         limit: None,
     };
-    let allocators = ProcessBuilder::new_typed_vector(jobs, refill)
+    let allocators = ProcessBuilder::new_typed_vector(jobs, refill, None)
         .into_iter()
         .map(AllocatorBuilder::Process)
         .collect();
