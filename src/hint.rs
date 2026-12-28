@@ -1,4 +1,4 @@
-use differential_dataflow::collection::VecCollection;
+use differential_dataflow::collection::vec::Collection;
 use differential_dataflow::difference::Semigroup;
 use timely::dataflow::Scope;
 
@@ -21,7 +21,7 @@ pub(crate) trait TypeHint: Sized {
     }
 }
 
-impl<G, D, R> TypeHint for VecCollection<G, D, R>
+impl<G, D, R> TypeHint for Collection<G, D, R>
 where
     G: Scope,
     R: Semigroup,
@@ -29,7 +29,7 @@ where
     type Element = D;
 }
 
-impl<G, D, R> TypeHint for &VecCollection<G, D, R>
+impl<G, D, R> TypeHint for &Collection<G, D, R>
 where
     G: Scope,
     R: Semigroup,

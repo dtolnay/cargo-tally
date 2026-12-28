@@ -61,13 +61,10 @@ use crate::timestamp::{DateTime, Duration};
 use crate::version::{Version, VersionReq};
 use atomic_take::AtomicTake;
 use differential_dataflow::input::InputSession;
-use differential_dataflow::operators::arrange::{ArrangeByKey, ArrangeBySelf};
 use differential_dataflow::operators::iterate::Variable;
-use differential_dataflow::operators::{Join, JoinCore, Threshold};
 use std::env;
 use std::iter::once;
 use std::net::TcpStream;
-use std::ops::Deref;
 use std::sync::Arc;
 use timely::communication::allocator::zero_copy::bytes_slab::BytesRefill;
 use timely::communication::allocator::{PeerBuilder as _, Process};
@@ -248,17 +245,19 @@ fn dataflow(
 
     // the version ids and version numbers that exist of each crate
     type releases_by_crate_id<'a> = stream![CrateId => (VersionId, Version); Present];
-    let releases_by_crate_id: releases_by_crate_id =
-        releases.map(|rel| (rel.crate_id, (rel.id, rel.num)));
+    let releases_by_crate_id: releases_by_crate_id = releases
+        .clone()
+        .map(|rel| (rel.crate_id, (rel.id, rel.num)));
     let releases_by_crate_id = releases_by_crate_id.arrange_by_key();
 
     // for each dependency spec, what release does it refer to currently?
     type resolved<'a> = stream![(CrateId, VersionReq) => VersionId; isize];
     let resolved: resolved = dependencies
+        .clone()
         .map(|dep| (dep.crate_id, dep.req))
         .KV::<CrateId, VersionReq>()
         .join_core(
-            &releases_by_crate_id,
+            releases_by_crate_id.clone(),
             |crate_id, req, (version_id, version)| {
                 req.matches(version)
                     .then(|| ((*crate_id, *req), (version.clone(), *version_id)))
@@ -273,10 +272,11 @@ fn dataflow(
     // full dependency graph across all versions of all crates
     type dependency_edges<'a> = stream![VersionId => VersionId; isize];
     let direct_dependency_edges: dependency_edges = dependencies
+        .clone()
         .map(|dep| ((dep.crate_id, dep.req), dep.version_id))
         .KV::<(CrateId, VersionReq), VersionId>()
         .join_core(
-            &resolved,
+            resolved.clone(),
             |(_crate_id, _req), from_version_id, to_version_id| {
                 once((*from_version_id, *to_version_id))
             },
@@ -285,6 +285,7 @@ fn dataflow(
     // releases that are the most recent of their crate
     type most_recent_crate_version<'a> = stream![VersionId; isize];
     let most_recent_crate_version: most_recent_crate_version = releases
+        .clone()
         .map(|rel| {
             (
                 rel.crate_id,
@@ -308,7 +309,7 @@ fn dataflow(
         })
         .KV::<CrateId, (QueryId, Option<VersionReq>)>()
         .join_core(
-            &releases_by_crate_id,
+            releases_by_crate_id,
             |_crate_id, (query_id, version_req), (version_id, version)| {
                 let matches = match version_req {
                     None => true,
@@ -321,11 +322,12 @@ fn dataflow(
     // releases that contribute into the result of each query
     type query_results<'a> = stream![VersionId => QueryId; isize];
     let mut query_results: query_results = direct_dependency_edges
-        .join_core(&most_recent_crate_version, |edge_from, edge_to, ()| {
-            once((*edge_to, *edge_from))
-        })
+        .join_core(
+            most_recent_crate_version.clone(),
+            |edge_from, edge_to, ()| once((*edge_to, *edge_from)),
+        )
         .KV::<VersionId, VersionId>()
-        .join_map(&match_releases, |_edge_to, edge_from, query_id| {
+        .join_map(match_releases.clone(), |_edge_to, edge_from, query_id| {
             (*edge_from, *query_id)
         });
 
@@ -334,6 +336,7 @@ fn dataflow(
 
         // dependency edges arising from an entry under [dependencies]
         let dep_dependency_edges: dependency_edges = dependencies
+            .clone()
             .flat_map(|dep| match dep.kind {
                 DependencyKind::Normal | DependencyKind::Build => Some((
                     (dep.crate_id, dep.req),
@@ -349,7 +352,7 @@ fn dataflow(
             .KV::<(CrateId, VersionReq), (VersionId, FeatureId, DefaultFeatures, Slice<FeatureId>)>(
             )
             .join_core(
-                &resolved,
+                resolved.clone(),
                 |(_crate_id, _req),
                  (version_id, feature_id, default_features, features),
                  resolved_version_id| {
@@ -369,7 +372,7 @@ fn dataflow(
             );
 
         // dependency edges from crate feature enabling other feature of same crate
-        let feature_intracrate_edges: dependency_edges = releases.explode(|rel| {
+        let feature_intracrate_edges: dependency_edges = releases.clone().explode(|rel| {
             let version_id = rel.id;
             let crate_id = rel.crate_id;
             rel.features
@@ -444,7 +447,7 @@ fn dataflow(
             })
             .KV::<(VersionId, CrateId), (FeatureId, FeatureId)>()
             .join_map(
-                &dependencies
+                dependencies
                     .map(|dep| ((dep.version_id, dep.crate_id), dep.req))
                     .KV::<(VersionId, CrateId), VersionReq>(),
                 |(version_id, crate_id), (from_feature, to_feature), req| {
@@ -453,7 +456,7 @@ fn dataflow(
             )
             .KV::<(CrateId, VersionReq), (VersionId, FeatureId, FeatureId)>()
             .join_core(
-                &resolved,
+                resolved,
                 |(_crate_id, _req),
                  (from_version_id, from_feature_id, to_feature_id),
                  to_version_id| {
@@ -471,8 +474,8 @@ fn dataflow(
 
         // full dependency graph across all versions of all crates
         let incoming_transitive_dependency_edges = dep_dependency_edges
-            .concat(&feature_intracrate_edges)
-            .concat(&feature_dependency_edges)
+            .concat(feature_intracrate_edges)
+            .concat(feature_dependency_edges)
             .KV::<VersionFeature, VersionFeature>()
             .map_in_place(|edge| {
                 let (edge_from, edge_to) = *edge;
@@ -497,29 +500,30 @@ fn dataflow(
                     .KV::<VersionFeature, QueryId>()
                     .enter(nested);
                 let summary = Product::new(Duration::default(), 1);
-                let variable = Variable::new_from(match_releases, summary);
-                let result = variable
-                    .deref()
+                let (variable, collection) = Variable::new_from(match_releases, summary);
+                let result = collection
+                    .clone()
                     .KV::<VersionFeature, QueryId>()
                     .join_core(
-                        &incoming_transitive_dependency_edges.enter(nested),
+                        incoming_transitive_dependency_edges.enter(nested),
                         |_edge_to, query_id, edge_from| Some((*edge_from, *query_id)),
                     )
                     .KV::<VersionFeature, QueryId>()
-                    .concat(&variable)
+                    .concat(collection)
                     .KV::<VersionFeature, QueryId>()
                     .distinct();
-                variable.set(&result).leave()
+                variable.set(result.clone());
+                result.leave()
             })
             .KV::<VersionFeature, QueryId>()
             .map(|(version_feature, query_id)| (version_feature.version_id, query_id));
 
         query_results = addend_transitive_releases
-            .join_core(&most_recent_crate_version, |version_id, query_id, ()| {
+            .join_core(most_recent_crate_version, |version_id, query_id, ()| {
                 Some((*version_id, *query_id))
             })
             .KV::<VersionId, QueryId>()
-            .concat(&query_results);
+            .concat(query_results);
     }
 
     query_results

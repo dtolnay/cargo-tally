@@ -3,7 +3,7 @@ macro_rules! stream {
         stream![($k, $v); $r]
     };
     ($d:ty; $r:ty) => {
-        differential_dataflow::collection::VecCollection<
+        differential_dataflow::collection::vec::Collection<
             timely::dataflow::scopes::Child<
                 'a,
                 timely::worker::Worker<timely::communication::allocator::Process>,
