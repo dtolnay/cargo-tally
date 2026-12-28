@@ -70,7 +70,7 @@ use timely::communication::allocator::Process;
 use timely::dataflow::operators::capture::EventWriter;
 use timely::dataflow::scopes::Child;
 use timely::dataflow::Scope;
-use timely::logging::{BatchLogger, TimelyEvent};
+use timely::logging::{BatchLogger, TimelyEventBuilder};
 use timely::order::Product;
 use timely::progress::Timestamp;
 use timely::worker::{Config as WorkerConfig, Worker};
@@ -211,11 +211,13 @@ fn set_timely_worker_log(worker: &Worker<Process>) {
         ),
     };
 
-    worker.log_register().insert::<TimelyEvent, _>("timely", {
-        let writer = EventWriter::new(stream);
-        let mut logger = BatchLogger::new(writer);
-        move |time, data| logger.publish_batch(time, data)
-    });
+    worker
+        .log_register()
+        .insert::<TimelyEventBuilder, _>("timely", {
+            let writer = EventWriter::new(stream);
+            let mut logger = BatchLogger::new(writer);
+            move |time, data| logger.publish_batch(time, data)
+        });
 }
 
 fn dataflow(
