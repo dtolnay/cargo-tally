@@ -268,20 +268,6 @@ fn dataflow(
         .max_by_key()
         .KV::<(CrateId, VersionReq), (Version, VersionId)>()
         .map(|((crate_id, req), (_version, version_id))| ((crate_id, req), version_id));
-    let resolved = resolved.arrange_by_key();
-
-    // full dependency graph across all versions of all crates
-    type dependency_edges<'a> = stream![VersionId => VersionId; isize];
-    let direct_dependency_edges: dependency_edges = dependencies
-        .clone()
-        .map(|dep| ((dep.crate_id, dep.req), dep.version_id))
-        .KV::<(CrateId, VersionReq), VersionId>()
-        .join_core(
-            resolved.clone(),
-            |(_crate_id, _req), from_version_id, to_version_id| {
-                once((*from_version_id, *to_version_id))
-            },
-        );
 
     // releases that are the most recent of their crate
     type most_recent_crate_version<'a> = stream![VersionId; isize];
@@ -297,7 +283,48 @@ fn dataflow(
         .max_by_key()
         .KV::<CrateId, (bool, DateTime, VersionId)>()
         .map(|(_crate_id, (_not_prerelease, _created_at, version_id))| version_id);
+    let most_recent_crate_version = most_recent_crate_version.consolidate();
+
+    // releases which can influence the result at a given time: the most
+    // recent release of each crate, and any release which is the current
+    // resolution of some dependency requirement. Outgoing dependency edges of
+    // any other release are irrelevant, because nothing points to that release
+    // and it is not counted, so they are excluded to avoid churning them
+    // whenever the resolution of the release's dependencies changes.
+    type active_releases<'a> = stream![VersionId; isize];
+    let active_releases: active_releases = resolved
+        .clone()
+        .map(|((_crate_id, _req), version_id)| version_id)
+        .concat(most_recent_crate_version.clone())
+        .distinct();
+    let active_releases = active_releases.arrange_by_self();
+    let resolved = resolved.arrange_by_key();
     let most_recent_crate_version = most_recent_crate_version.arrange_by_self();
+
+    type active_dependencies<'a> = stream![Dependency; isize];
+    let active_dependencies: active_dependencies = dependencies
+        .map(|dep| (dep.version_id, dep))
+        .KV::<VersionId, Dependency>()
+        .join_core(active_releases.clone(), |_version_id, dep, ()| Some(*dep));
+
+    type active_release_details<'a> = stream![Release; isize];
+    let releases: active_release_details = releases
+        .map(|rel| (rel.id, rel))
+        .KV::<VersionId, Release>()
+        .join_core(active_releases, |_version_id, rel, ()| Some(rel.clone()));
+
+    // full dependency graph across all versions of all crates
+    type dependency_edges<'a> = stream![VersionId => VersionId; isize];
+    let direct_dependency_edges: dependency_edges = active_dependencies
+        .clone()
+        .map(|dep| ((dep.crate_id, dep.req), dep.version_id))
+        .KV::<(CrateId, VersionReq), VersionId>()
+        .join_core(
+            resolved.clone(),
+            |(_crate_id, _req), from_version_id, to_version_id| {
+                once((*from_version_id, *to_version_id))
+            },
+        );
 
     // releases that satisfy the predicate of each query
     type match_releases<'a> = stream![VersionId => QueryId; Present];
@@ -336,7 +363,7 @@ fn dataflow(
         type dependency_edges<'a> = stream![VersionFeature => VersionFeature; isize];
 
         // dependency edges arising from an entry under [dependencies]
-        let dep_dependency_edges: dependency_edges = dependencies
+        let dep_dependency_edges: dependency_edges = active_dependencies
             .clone()
             .flat_map(|dep| match dep.kind {
                 DependencyKind::Normal | DependencyKind::Build => Some((
@@ -448,7 +475,7 @@ fn dataflow(
             })
             .KV::<(VersionId, CrateId), (FeatureId, FeatureId)>()
             .join_map(
-                dependencies
+                active_dependencies
                     .map(|dep| ((dep.version_id, dep.crate_id), dep.req))
                     .KV::<(VersionId, CrateId), VersionReq>(),
                 |(version_id, crate_id), (from_feature, to_feature), req| {
