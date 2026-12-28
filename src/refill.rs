@@ -10,7 +10,7 @@ mod system {
     use std::ops::{Deref, DerefMut};
     use std::ptr::NonNull;
 
-    pub(crate) fn new(size: usize) -> Box<dyn DerefMut<Target = [u8]>> {
+    pub(crate) fn new(size: usize) -> Box<dyn DerefMut<Target = [u8]> + Send> {
         let layout = Layout::from_size_align(size, 1).unwrap();
         let slab = System.allocate(layout).unwrap();
         Box::new(Handle {
@@ -23,6 +23,8 @@ mod system {
         slab: NonNull<[u8]>,
         requested_size: usize,
     }
+
+    unsafe impl Send for Handle {}
 
     impl Deref for Handle {
         type Target = [u8];
@@ -52,7 +54,7 @@ mod lgalloc {
     use std::ptr::NonNull;
     use std::slice;
 
-    pub(crate) fn new(size: usize) -> Box<dyn DerefMut<Target = [u8]>> {
+    pub(crate) fn new(size: usize) -> Box<dyn DerefMut<Target = [u8]> + Send> {
         let (pointer, capacity, handle) = lgalloc::allocate::<u8>(size).unwrap();
         let handle = Some(handle);
         Box::new(Handle {
@@ -67,6 +69,8 @@ mod lgalloc {
         pointer: NonNull<u8>,
         capacity: usize,
     }
+
+    unsafe impl Send for Handle {}
 
     impl Deref for Handle {
         type Target = [u8];
