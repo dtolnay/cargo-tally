@@ -642,11 +642,10 @@ impl<'a> Index<'a> {
                     continue;
                 }
                 let key = (dep.default_features.0, dep.features.as_slice());
-                memo.entry(key).or_insert_with(|| {
+                let intervals = memo.entry(key).or_insert_with(|| {
                     let mut features = FeatureIter::new(dep.default_features, dep.features);
                     reach_through(&mut features, state)
                 });
-                let intervals = &memo[&key];
                 if intervals.is_empty() {
                     continue;
                 }
