@@ -23,8 +23,15 @@ pub(crate) fn load(path: impl AsRef<Path>) -> Result<(DbDump, CrateMap)> {
     let mut owners: Map<OwnerId, Vec<CrateId>> = Map::new();
     let mut releases: Vec<Release> = Vec::new();
     let mut dependencies: Vec<Dependency> = Vec::new();
-    let mut release_features: Vec<Vec<(FeatureId, Vec<CrateFeature>, Vec<CrateFeature>)>> =
-        Vec::new();
+    // Features of every release, stored flat to avoid millions of small
+    // allocations. Release i's features are flat_features[release_features_end
+    // [i-1]..release_features_end[i]]. Each feature is (id, start, mid, end):
+    // its enables are flat_enables[start..mid] and its weak enables are
+    // flat_enables[mid..end].
+    let mut release_features_end: Vec<u32> = Vec::new();
+    let mut flat_features: Vec<(FeatureId, u32, u32, u32)> = Vec::new();
+    let mut flat_enables: Vec<CrateFeature> = Vec::new();
+    let mut weak_enables: Vec<CrateFeature> = Vec::new();
     // Keyed by index into `dependencies`.
     let mut dep_renames: Map<usize, String> = Map::new();
     let mut dep_renames_resolve: Map<(VersionId, FeatureId), CrateId> = Map::new();
@@ -57,16 +64,14 @@ pub(crate) fn load(path: impl AsRef<Path>) -> Result<(DbDump, CrateMap)> {
                 return;
             }
             let crate_id = CrateId::from(row.crate_id);
-            let mut features = Vec::new();
             if !row.features.is_empty() {
                 let mut feature_names = feature_names.borrow_mut();
                 for (feature, raw_enables) in &row.features {
                     let feature_id = feature_names.id(feature);
-                    let mut enables = Vec::new();
-                    let mut weak_enables = Vec::new();
+                    let start = u32::try_from(flat_enables.len()).unwrap();
                     for feature in raw_enables {
                         let crate_id;
-                        let mut crate_feature_vec = &mut enables;
+                        let mut crate_feature_vec = &mut flat_enables;
                         let mut feature = feature.as_str();
                         if let Some(slash) = feature.find('/') {
                             let mut crate_name = &feature[..slash];
@@ -85,18 +90,19 @@ pub(crate) fn load(path: impl AsRef<Path>) -> Result<(DbDump, CrateMap)> {
                             feature_id,
                         });
                     }
-                    features.push((feature_id, enables, weak_enables));
+                    let mid = u32::try_from(flat_enables.len()).unwrap();
+                    flat_enables.append(&mut weak_enables);
+                    let end = u32::try_from(flat_enables.len()).unwrap();
+                    flat_features.push((feature_id, start, mid, end));
                 }
             }
+            release_features_end.push(u32::try_from(flat_features.len()).unwrap());
             releases.push(Release {
                 id: VersionId::from(row.id),
                 crate_id,
                 num: Version(row.num),
                 created_at: DateTime::from(row.created_at),
-                features: {
-                    release_features.push(features);
-                    Slice::EMPTY
-                },
+                features: Slice::EMPTY,
             });
         })
         .dependencies(|row| {
@@ -144,47 +150,50 @@ pub(crate) fn load(path: impl AsRef<Path>) -> Result<(DbDump, CrateMap)> {
 
     let mut feature_names = mem::take(&mut *feature_names.borrow_mut());
     let mut feature_buffer = Vec::new();
-    for (release, mut features) in releases.iter_mut().zip(release_features) {
-        for (feature, enables, weak_enables) in &mut features {
-            for crate_features in [&mut *enables, &mut *weak_enables] {
-                for feature in crate_features {
-                    let feature_id = FeatureId(feature.crate_id.0);
-                    feature.crate_id = if feature_id == FeatureId::CRATE {
-                        release.crate_id
-                    } else if let Some(crate_id) =
-                        dep_renames_resolve.get(&(release.id, feature_id))
-                    {
-                        *crate_id
-                    } else if let Some(crate_id) = {
-                        let name = feature_names.name(feature_id);
-                        crates.id(name)
-                    } {
-                        crate_id
-                    } else if known_broken.contains(&(
-                        Some(release.crate_id),
-                        &release.num,
+    let mut features_start = 0;
+    for (release, features_end) in releases.iter_mut().zip(release_features_end) {
+        let features = &flat_features[features_start..features_end as usize];
+        features_start = features_end as usize;
+        for &(feature, start, mid, end) in features {
+            for feature in &mut flat_enables[start as usize..end as usize] {
+                let feature_id = FeatureId(feature.crate_id.0);
+                feature.crate_id = if feature_id == FeatureId::CRATE {
+                    release.crate_id
+                } else if let Some(crate_id) =
+                    dep_renames_resolve.get(&(release.id, feature_id))
+                {
+                    *crate_id
+                } else if let Some(crate_id) = {
+                    let name = feature_names.name(feature_id);
+                    crates.id(name)
+                } {
+                    crate_id
+                } else if known_broken.contains(&(
+                    Some(release.crate_id),
+                    &release.num,
+                    feature_names.name(feature_id),
+                )) {
+                    release.crate_id
+                } else {
+                    bail!(
+                        "{} v{} depends on {} which is not found",
+                        crates.name(release.crate_id).unwrap(),
+                        release.num,
                         feature_names.name(feature_id),
-                    )) {
-                        release.crate_id
-                    } else {
-                        bail!(
-                            "{} v{} depends on {} which is not found",
-                            crates.name(release.crate_id).unwrap(),
-                            release.num,
-                            feature_names.name(feature_id),
-                        );
-                    };
-                }
+                    );
+                };
             }
             feature_buffer.push(FeatureEnables {
-                id: *feature,
-                enables: Slice::new(enables),
-                weak_enables: Slice::new(weak_enables),
+                id: feature,
+                enables: Slice::new(&flat_enables[start as usize..mid as usize]),
+                weak_enables: Slice::new(&flat_enables[mid as usize..end as usize]),
             });
         }
         release.features = Slice::new(&feature_buffer);
         feature_buffer.clear();
     }
+    drop(flat_features);
+    drop(flat_enables);
     for (i, dep) in dependencies.iter_mut().enumerate() {
         if dep.feature_id == FeatureId::TBD {
             dep.feature_id = feature_names.id(match dep_renames.get(&i) {

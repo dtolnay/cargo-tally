@@ -68,20 +68,27 @@ struct Csr<T> {
     values: Vec<T>,
 }
 
-impl<T> Csr<T> {
-    fn from_pairs(len: usize, mut pairs: Vec<(u32, T)>) -> Self {
-        pairs.sort_by_key(|pair| pair.0);
-        let mut offsets = Vec::with_capacity(len + 1);
-        offsets.push(0);
-        let mut values = Vec::with_capacity(pairs.len());
-        let mut pairs = pairs.into_iter().peekable();
-        for i in 0..len as u32 {
-            while let Some((_, value)) = pairs.next_if(|pair| pair.0 == i) {
-                values.push(value);
-            }
-            offsets.push(u32::try_from(values.len()).unwrap());
+impl<T: Copy> Csr<T> {
+    /// Counting sort, in two passes over `pairs`, to avoid materializing the
+    /// list of pairs. Values with the same key retain their relative order.
+    fn build<I>(len: usize, fill: T, pairs: impl Fn() -> I) -> Self
+    where
+        I: Iterator<Item = (u32, T)>,
+    {
+        let mut offsets = vec![0u32; len + 1];
+        for (key, _value) in pairs() {
+            offsets[key as usize + 1] += 1;
         }
-        assert!(pairs.next().is_none());
+        for i in 0..len {
+            offsets[i + 1] += offsets[i];
+        }
+        let mut cursor = offsets[..len].to_vec();
+        let mut values = vec![fill; offsets[len] as usize];
+        for (key, value) in pairs() {
+            let cursor = &mut cursor[key as usize];
+            values[*cursor as usize] = value;
+            *cursor += 1;
+        }
         Csr { offsets, values }
     }
 
@@ -195,13 +202,9 @@ impl<'a> Index<'a> {
         }
         let num_crates = crate_index.len();
 
-        let crate_releases = Csr::from_pairs(
-            num_crates,
-            by_time
-                .iter()
-                .map(|&rel| (rel_crate[rel as usize], rel))
-                .collect(),
-        );
+        let crate_releases = Csr::build(num_crates, 0, || {
+            by_time.iter().map(|&rel| (rel_crate[rel as usize], rel))
+        });
         drop(by_time);
 
         // Most recent release of each crate over time.
@@ -250,17 +253,14 @@ impl<'a> Index<'a> {
         }
         drop(group_index);
 
-        let crate_groups = Csr::from_pairs(
-            num_crates,
+        let crate_groups = Csr::build(num_crates, 0, || {
             groups
                 .iter()
                 .enumerate()
                 .map(|(group, &(krate, _req))| (krate, group as Group))
-                .collect(),
-        );
+        });
 
-        let group_deps = Csr::from_pairs(
-            groups.len(),
+        let group_deps = Csr::build(groups.len(), (0, 0), || {
             db_dump
                 .dependencies
                 .iter()
@@ -271,8 +271,7 @@ impl<'a> Index<'a> {
                     let rel = version_index[&dep.version_id];
                     (group, (rel, i as u32))
                 })
-                .collect(),
-        );
+        });
 
         // Edges from `[features] from = ["dependency/to"]`. These pass through
         // every dependency of the release on the named crate.
@@ -304,7 +303,15 @@ impl<'a> Index<'a> {
                 }
             }
         }
-        let group_feature_edges = Csr::from_pairs(groups.len(), group_feature_edges);
+        let group_feature_edges = Csr::build(
+            groups.len(),
+            FeatureEdge {
+                rel: 0,
+                from: FeatureId::CRATE,
+                to: FeatureId::CRATE,
+            },
+            || group_feature_edges.iter().copied(),
+        );
         drop(dep_group);
         drop(version_index);
 
@@ -312,19 +319,24 @@ impl<'a> Index<'a> {
         // edges, in topological order with dependencies first.
         let crate_rank = if transitive {
             let mut edges = Vec::new();
-            for (group, &(krate, _req)) in groups.iter().enumerate() {
-                for &(rel, i) in group_deps.get(group as Group) {
-                    if forms_transitive_edge(db_dump.dependencies[i as usize].kind) {
-                        edges.push((rel_crate[rel as usize], krate));
+            let mut dependents = Vec::new();
+            for krate in 0..num_crates as Krate {
+                for &group in crate_groups.get(krate) {
+                    for &(rel, i) in group_deps.get(group) {
+                        if forms_transitive_edge(db_dump.dependencies[i as usize].kind) {
+                            dependents.push(rel_crate[rel as usize]);
+                        }
+                    }
+                    for edge in group_feature_edges.get(group) {
+                        dependents.push(rel_crate[edge.rel as usize]);
                     }
                 }
-                for edge in group_feature_edges.get(group as Group) {
-                    edges.push((rel_crate[edge.rel as usize], krate));
-                }
+                dependents.sort_unstable();
+                dependents.dedup();
+                edges.extend(dependents.drain(..).map(|dependent| (dependent, krate)));
             }
-            edges.sort_unstable();
-            edges.dedup();
-            let graph = Csr::from_pairs(num_crates, edges);
+            let graph = Csr::build(num_crates, 0, || edges.iter().copied());
+            drop(edges);
             scc_ranks(&graph)
         } else {
             Vec::new()
