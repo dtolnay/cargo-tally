@@ -22,7 +22,7 @@ cargo-subcommand-metadata = "0.1"
 chrono = "0.4.35"
 clap = { version = "4", features = ["deprecated"] }
 db-dump = "0.11"
-differential-dataflow = { version = "0.25.1", default-features = false }
+differential-dataflow = { version = "0.26.1", default-features = false }
 foldhash = "0.2"
 minipre = "0.2"
 num_cpus = "1.0"
@@ -34,7 +34,7 @@ serde = { package = "serde_core", version = "1.0.220" }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 termcolor = "1.1"
 thiserror = "2"
-timely = { version = "0.31.0", default-features = false }
+timely = { version = "0.32.0", default-features = false }
 typed-arena = "2.0"
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
