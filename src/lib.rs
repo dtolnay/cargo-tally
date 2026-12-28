@@ -21,6 +21,7 @@
     clippy::needless_lifetimes,
     clippy::needless_pass_by_value,
     clippy::significant_drop_in_scrutinee,
+    clippy::struct_field_names,
     clippy::too_many_lines,
     clippy::uninlined_format_args,
     clippy::unseparated_literal_suffix
