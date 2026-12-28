@@ -43,8 +43,7 @@ fn parse_predicates(string: &str, crates: &CrateMap) -> Result<Slice<Predicate>>
                     crates
                         .owners
                         .get(user_id)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default()
+                        .map_or_default(Vec::as_slice)
                         .iter()
                         .map(|&crate_id| Predicate {
                             crate_id,
