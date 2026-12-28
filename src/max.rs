@@ -1,6 +1,6 @@
 use crate::hint::TypeHint;
 use crate::present::Present;
-use differential_dataflow::collection::Collection;
+use differential_dataflow::collection::VecCollection;
 use differential_dataflow::difference::{IsZero, Multiply, Semigroup};
 use differential_dataflow::lattice::Lattice;
 use differential_dataflow::operators::CountTotal;
@@ -15,10 +15,10 @@ pub(crate) trait MaxByKey<G, K, V, R>
 where
     G: Scope,
 {
-    fn max_by_key(&self) -> Collection<G, (K, V), isize>;
+    fn max_by_key(&self) -> VecCollection<G, (K, V), isize>;
 }
 
-impl<G, K, V, R> MaxByKey<G, K, V, R> for Collection<G, (K, V), R>
+impl<G, K, V, R> MaxByKey<G, K, V, R> for VecCollection<G, (K, V), R>
 where
     G: Scope,
     K: Clone + ExchangeData + Hash,
@@ -27,7 +27,7 @@ where
     Max<V>: Multiply<R, Output = Max<V>>,
     G::Timestamp: TotalOrder + Lattice,
 {
-    fn max_by_key(&self) -> Collection<G, (K, V), isize> {
+    fn max_by_key(&self) -> VecCollection<G, (K, V), isize> {
         self.explode(|(key, value)| once((key, Max { value })))
             .T::<K>()
             .count_total()
