@@ -22,7 +22,7 @@ cargo-subcommand-metadata = "0.1"
 chrono = "0.4.35"
 clap = { version = "4", features = ["deprecated"] }
 db-dump = "0.11"
-differential-dataflow = { version = "0.21.2", default-features = false }
+differential-dataflow = { version = "0.22.0", default-features = false }
 foldhash = "0.2"
 minipre = "0.2"
 num_cpus = "1.0"
