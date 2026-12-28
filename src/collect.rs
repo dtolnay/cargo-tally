@@ -1,4 +1,4 @@
-use differential_dataflow::collection::Collection;
+use differential_dataflow::collection::VecCollection;
 use differential_dataflow::difference::Semigroup;
 use std::mem;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -45,7 +45,7 @@ where
     }
 }
 
-impl<G, D, R> Collect<(D, G::Timestamp, R)> for Collection<G, D, R>
+impl<G, D, R> Collect<(D, G::Timestamp, R)> for VecCollection<G, D, R>
 where
     G: Scope,
     D: Data,
