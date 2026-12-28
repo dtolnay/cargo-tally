@@ -41,6 +41,7 @@ mod impls;
 pub mod matrix;
 pub(crate) mod max;
 pub(crate) mod present;
+mod refill;
 pub mod timestamp;
 pub mod version;
 
@@ -66,7 +67,9 @@ use std::env;
 use std::iter::once;
 use std::net::TcpStream;
 use std::ops::Deref;
-use timely::communication::allocator::Process;
+use std::sync::Arc;
+use timely::communication::allocator::zero_copy::bytes_slab::BytesRefill;
+use timely::communication::allocator::{PeerBuilder as _, Process};
 use timely::dataflow::operators::capture::EventWriter;
 use timely::dataflow::scopes::Child;
 use timely::dataflow::Scope;
@@ -128,7 +131,11 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
     let collection = ResultCollection::<(QueryId, DateTime, isize)>::new();
     let results = collection.emitter();
 
-    let allocators = Process::new_vector(jobs);
+    let refill = BytesRefill {
+        logic: Arc::new(refill::new),
+        limit: None,
+    };
+    let allocators = Process::new_vector(jobs, refill);
     let other = Box::new(());
     timely::communication::initialize_from(allocators, other, move |allocator| {
         let mut worker = Worker::new(WorkerConfig::default(), allocator);
