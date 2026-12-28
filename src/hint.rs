@@ -1,6 +1,6 @@
 use differential_dataflow::collection::vec::Collection;
 use differential_dataflow::difference::Semigroup;
-use timely::dataflow::Scope;
+use timely::progress::Timestamp;
 
 #[allow(non_snake_case)]
 pub(crate) trait TypeHint: Sized {
@@ -21,17 +21,17 @@ pub(crate) trait TypeHint: Sized {
     }
 }
 
-impl<G, D, R> TypeHint for Collection<G, D, R>
+impl<T, D, R> TypeHint for Collection<'_, T, D, R>
 where
-    G: Scope,
+    T: Timestamp,
     R: Semigroup,
 {
     type Element = D;
 }
 
-impl<G, D, R> TypeHint for &Collection<G, D, R>
+impl<T, D, R> TypeHint for &Collection<'_, T, D, R>
 where
-    G: Scope,
+    T: Timestamp,
     R: Semigroup,
 {
     type Element = D;

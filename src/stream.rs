@@ -4,11 +4,8 @@ macro_rules! stream {
     };
     ($d:ty; $r:ty) => {
         differential_dataflow::collection::vec::Collection<
-            timely::dataflow::scopes::Child<
-                'a,
-                timely::worker::Worker<timely::communication::allocator::Process>,
-                crate::timestamp::DateTime,
-            >,
+            'a,
+            crate::timestamp::DateTime,
             $d,
             $r,
         >

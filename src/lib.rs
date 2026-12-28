@@ -67,9 +67,9 @@ use std::iter::once;
 use std::net::TcpStream;
 use std::sync::Arc;
 use timely::communication::allocator::zero_copy::bytes_slab::BytesRefill;
-use timely::communication::allocator::{PeerBuilder as _, Process};
+use timely::communication::allocator::ProcessBuilder;
+use timely::communication::AllocatorBuilder;
 use timely::dataflow::operators::capture::EventWriter;
-use timely::dataflow::scopes::Child;
 use timely::dataflow::Scope;
 use timely::logging::{BatchLogger, TimelyEventBuilder};
 use timely::order::Product;
@@ -133,7 +133,10 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
         logic: Arc::new(refill::new),
         limit: None,
     };
-    let allocators = Process::new_vector(jobs, refill);
+    let allocators = ProcessBuilder::new_typed_vector(jobs, refill)
+        .into_iter()
+        .map(AllocatorBuilder::Process)
+        .collect();
     let other = Box::new(());
     timely::communication::initialize_from(allocators, other, move |allocator| {
         let mut worker = Worker::new(WorkerConfig::default(), allocator, None);
@@ -203,7 +206,7 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
     matrix
 }
 
-fn set_timely_worker_log(worker: &Worker<Process>) {
+fn set_timely_worker_log(worker: &Worker) {
     let Some(addr) = env::var_os("TIMELY_WORKER_LOG_ADDR") else {
         return;
     };
@@ -227,7 +230,7 @@ fn set_timely_worker_log(worker: &Worker<Process>) {
 }
 
 fn dataflow(
-    scope: &mut Child<Worker<Process>, DateTime>,
+    scope: Scope<DateTime>,
     queries: &mut InputSession<DateTime, Query, Present>,
     releases: &mut InputSession<DateTime, Release, Present>,
     dependencies: &mut InputSession<DateTime, Dependency, Present>,
@@ -513,7 +516,7 @@ fn dataflow(
                     .KV::<VersionFeature, QueryId>()
                     .distinct();
                 variable.set(result.clone());
-                result.leave()
+                result.leave(scope)
             })
             .KV::<VersionFeature, QueryId>()
             .map(|(version_feature, query_id)| (version_feature.version_id, query_id));

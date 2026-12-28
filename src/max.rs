@@ -7,26 +7,25 @@ use differential_dataflow::operators::CountTotal;
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::iter::once;
-use timely::dataflow::Scope;
 use timely::order::TotalOrder;
+use timely::progress::Timestamp;
 
-pub(crate) trait MaxByKey<G, K, V, R>
+pub(crate) trait MaxByKey<'scope, T, K, V, R>
 where
-    G: Scope,
+    T: Timestamp,
 {
-    fn max_by_key(self) -> Collection<G, (K, V), isize>;
+    fn max_by_key(self) -> Collection<'scope, T, (K, V), isize>;
 }
 
-impl<G, K, V, R> MaxByKey<G, K, V, R> for Collection<G, (K, V), R>
+impl<'scope, T, K, V, R> MaxByKey<'scope, T, K, V, R> for Collection<'scope, T, (K, V), R>
 where
-    G: Scope,
+    T: Timestamp + TotalOrder + Lattice,
     K: differential_dataflow::ExchangeData + Hash,
     V: differential_dataflow::Data + Send,
     R: Semigroup + 'static,
     Max<V>: Multiply<R, Output = Max<V>>,
-    G::Timestamp: TotalOrder + Lattice,
 {
-    fn max_by_key(self) -> Collection<G, (K, V), isize> {
+    fn max_by_key(self) -> Collection<'scope, T, (K, V), isize> {
         self.explode(|(key, value)| once((key, Max { value })))
             .T::<K>()
             .count_total()
