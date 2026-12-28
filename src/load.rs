@@ -159,9 +159,7 @@ pub(crate) fn load(path: impl AsRef<Path>) -> Result<(DbDump, CrateMap)> {
                 let feature_id = FeatureId(feature.crate_id.0);
                 feature.crate_id = if feature_id == FeatureId::CRATE {
                     release.crate_id
-                } else if let Some(crate_id) =
-                    dep_renames_resolve.get(&(release.id, feature_id))
-                {
+                } else if let Some(crate_id) = dep_renames_resolve.get(&(release.id, feature_id)) {
                     *crate_id
                 } else if let Some(crate_id) = {
                     let name = feature_names.name(feature_id);
