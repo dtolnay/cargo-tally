@@ -78,15 +78,11 @@ fn try_main(stderr: &mut StandardStream) -> Result<()> {
     if let Ok(mut sysinfo) = sysinfo::System::new() {
         sysinfo.refresh_memory();
         let total_memory = sysinfo.total_memory();
-        let (min_memory, advised) = if opt.transitive {
-            (10 * 1024 * 1024 * 1024, "12 GB")
-        } else {
-            (7 * 1024 * 1024 * 1024, "8 GB")
-        };
+        let min_memory = 7 * 1024 * 1024;
         if total_memory < min_memory && total_memory > 0 {
             writeln!(
                 stderr.warning(),
-                "warning: running with <{advised} memory is not advised.",
+                "warning: running with <8 GB memory is not advised.",
             );
         }
     }
