@@ -61,20 +61,8 @@ const TRANSITIVE: &str = "transitive";
 const QUERIES: &str = "queries";
 
 pub(crate) fn parse() -> Opt {
-    // | threads | duration | allocated |  peak   |
-    // |---------|----------|-----------|---------|
-    // |     1   |  38.6 s  |   55.2 GB | 11.0 GB |
-    // |     2   |  24.8 s  |   55.4 GB | 10.2 GB |
-    // |     4   |  14.2 s  |   55.8 GB |  8.8 GB |
-    // |     8   |  12.7 s  |   58.4 GB |  8.3 GB |
-    // |    16   |  12.6 s  |   59.2 GB |  8.2 GB |
-    // |    32   |  12.8 s  |   63.2 GB |  8.4 GB |
-    // |    64   |  14.0 s  |   69.5 GB | 11.1 GB |
     let default_jobs = num_cpus::get().min(32);
-    let jobs_help = format!(
-        "Number of threads to run differential dataflow [default: {}]",
-        default_jobs,
-    );
+    let jobs_help = format!("Number of threads [default: {}]", default_jobs);
 
     let mut args: Vec<_> = env::args_os().collect();
     if let Some(first) = args.first_mut() {
