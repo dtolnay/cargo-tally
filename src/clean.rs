@@ -1,7 +1,6 @@
 use crate::cratemap::CrateMap;
-use cargo_tally::arena::Slice;
 use cargo_tally::id::{CrateId, VersionId};
-use cargo_tally::version::Version;
+use cargo_tally::version::{Version, VersionReq};
 use cargo_tally::{DbDump, Dependency};
 use semver::{Comparator, Op};
 use std::cmp;
@@ -77,7 +76,7 @@ pub(crate) fn clean(db_dump: &mut DbDump, crates: &CrateMap) {
                 // works with the incompatible future release, we deem the
                 // dependency silly and constrain it to remain compatible with
                 // the current max published. This affects reqs like `0.*`.
-                dep.req.comparators = Slice::new(&[Comparator {
+                dep.req = VersionReq::new(&[Comparator {
                     op: Op::Caret,
                     major: max_version.major,
                     minor: Some(max_version.minor),

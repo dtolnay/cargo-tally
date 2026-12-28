@@ -45,9 +45,9 @@ macro_rules! version_req {
             patch: None,
             pre: semver::Prerelease::EMPTY,
         }];
-        cargo_tally::version::VersionReq {
-            comparators: cargo_tally::arena::Slice::from(comparators),
-        }
+        const req: cargo_tally::version::VersionReq =
+            cargo_tally::version::VersionReq::from_static(&comparators);
+        req
     }};
 }
 

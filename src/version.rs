@@ -1,9 +1,11 @@
-use crate::arena::Slice;
+use foldhash::{HashMap, HashMapExt as _};
 use semver::{Comparator, Op};
 use std::cmp::Ordering;
 use std::fmt::{self, Debug, Display};
+use std::hash::{Hash, Hasher};
 use std::ops::{Deref, DerefMut};
 use std::str::FromStr;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 #[derive(Clone, Ord, PartialOrd, Eq, PartialEq, Hash)]
 pub struct Version(pub semver::Version);
@@ -14,14 +16,57 @@ impl Version {
     }
 }
 
-#[derive(Copy, Clone, Eq, PartialEq, Hash)]
+/// A version requirement, interned so that the many dependencies sharing an
+/// identical requirement (there are about 50 million dependencies but fewer
+/// than 100 thousand distinct requirements) share a single allocation. The
+/// thin pointer also keeps `VersionReq` 8 bytes in size.
+#[derive(Copy, Clone)]
 pub struct VersionReq {
-    pub comparators: Slice<Comparator>,
+    comparators: &'static &'static [Comparator],
 }
 
 impl VersionReq {
+    pub fn new(comparators: &[Comparator]) -> Self {
+        static INTERNER: OnceLock<Mutex<HashMap<Vec<Comparator>, VersionReq>>> = OnceLock::new();
+        let mut interner = INTERNER
+            .get_or_init(|| Mutex::new(HashMap::new()))
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(req) = interner.get(comparators) {
+            return *req;
+        }
+        let leaked: &'static [Comparator] = Box::leak(comparators.to_vec().into_boxed_slice());
+        let req = VersionReq {
+            comparators: Box::leak(Box::new(leaked)),
+        };
+        interner.insert(comparators.to_vec(), req);
+        req
+    }
+
+    pub const fn from_static(comparators: &'static &'static [Comparator]) -> Self {
+        VersionReq { comparators }
+    }
+
+    pub fn comparators(&self) -> &'static [Comparator] {
+        self.comparators
+    }
+
     pub fn matches(&self, version: &Version) -> bool {
         matches_req(self.comparators, version)
+    }
+}
+
+impl PartialEq for VersionReq {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.comparators, other.comparators) || self.comparators == other.comparators
+    }
+}
+
+impl Eq for VersionReq {}
+
+impl Hash for VersionReq {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.comparators.hash(state);
     }
 }
 
@@ -53,8 +98,8 @@ impl Debug for Version {
 
 impl Ord for VersionReq {
     fn cmp(&self, other: &Self) -> Ordering {
-        let mut lhs = self.comparators.iter_ref();
-        let mut rhs = other.comparators.iter_ref();
+        let mut lhs = self.comparators.iter();
+        let mut rhs = other.comparators.iter();
 
         loop {
             let Some(x) = lhs.next() else {
@@ -91,8 +136,7 @@ impl PartialOrd for VersionReq {
 
 impl From<semver::VersionReq> for VersionReq {
     fn from(req: semver::VersionReq) -> Self {
-        let comparators = Slice::new(&req.comparators);
-        VersionReq { comparators }
+        VersionReq::new(&req.comparators)
     }
 }
 
@@ -109,7 +153,7 @@ impl Display for VersionReq {
         if self.comparators.is_empty() {
             return formatter.write_str("*");
         }
-        for (i, comparator) in self.comparators.iter_ref().enumerate() {
+        for (i, comparator) in self.comparators.iter().enumerate() {
             if i > 0 {
                 formatter.write_str(", ")?;
             }
@@ -125,8 +169,8 @@ impl Debug for VersionReq {
     }
 }
 
-fn matches_req(comparators: Slice<Comparator>, ver: &Version) -> bool {
-    for cmp in comparators.iter_ref() {
+fn matches_req(comparators: &[Comparator], ver: &Version) -> bool {
+    for cmp in comparators {
         if !matches_impl(cmp, ver) {
             return false;
         }
@@ -139,7 +183,7 @@ fn matches_req(comparators: Slice<Comparator>, ver: &Version) -> bool {
     // If a version has a prerelease tag (for example, 1.2.3-alpha.3) then it
     // will only be allowed to satisfy req if at least one comparator with the
     // same major.minor.patch also has a prerelease tag.
-    for cmp in comparators.iter_ref() {
+    for cmp in comparators {
         if pre_is_compatible(cmp, ver) {
             return true;
         }
