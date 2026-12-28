@@ -37,8 +37,5 @@ thiserror = "2"
 timely = { version = "0.32.0", default-features = false }
 typed-arena = "2.0"
 
-[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
-lgalloc = "0.7"
-
 [package.metadata.docs.rs]
 targets = ["x86_64-unknown-linux-gnu"]
