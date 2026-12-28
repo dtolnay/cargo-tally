@@ -68,7 +68,7 @@ use timely::communication::allocator::zero_copy::bytes_slab::BytesRefill;
 use timely::communication::allocator::ProcessBuilder;
 use timely::communication::AllocatorBuilder;
 use timely::dataflow::operators::capture::EventWriter;
-use timely::dataflow::Scope;
+use timely::dataflow::{ProbeHandle, Scope};
 use timely::logging::{BatchLogger, TimelyEventBuilder};
 use timely::order::Product;
 use timely::progress::Timestamp;
@@ -143,6 +143,7 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
         let mut queries = InputSession::<DateTime, Query, Present>::new();
         let mut releases = InputSession::<DateTime, Release, Present>::new();
         let mut dependencies = InputSession::<DateTime, Dependency, Present>::new();
+        let probe = ProbeHandle::new();
 
         worker.dataflow(|scope| {
             dataflow(
@@ -151,6 +152,7 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
                 &mut releases,
                 &mut dependencies,
                 transitive,
+                &probe,
                 &results,
             );
         });
@@ -167,9 +169,26 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
         }
         dependencies.close();
 
+        // Feed releases in chronological order, and periodically let the
+        // dataflow catch up to the input before introducing more. This allows
+        // arrangements to compact away history that is no longer observable,
+        // rather than holding the complete multi-year history of every
+        // intermediate collection in memory at once.
+        let batch_size = batch_size();
+        let mut pending = 0;
         for rel in input.db_dump.releases {
-            releases.advance_to(rel.created_at);
+            if rel.created_at > *releases.time() {
+                releases.advance_to(rel.created_at);
+                if pending >= batch_size {
+                    releases.flush();
+                    while probe.less_than(releases.time()) {
+                        worker.step();
+                    }
+                    pending = 0;
+                }
+            }
             releases.update(rel, Present);
+            pending += 1;
         }
         releases.close();
 
@@ -204,6 +223,17 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
     matrix
 }
 
+fn batch_size() -> usize {
+    env::var("CARGO_TALLY_BATCH")
+        .ok()
+        .and_then(|batch| batch.parse().ok())
+        .unwrap_or(DEFAULT_BATCH_SIZE)
+}
+
+// Number of releases to introduce into the dataflow between each time that we
+// wait for the computation to catch up with the input.
+const DEFAULT_BATCH_SIZE: usize = 20000;
+
 fn set_timely_worker_log(worker: &Worker) {
     let Some(addr) = env::var_os("TIMELY_WORKER_LOG_ADDR") else {
         return;
@@ -233,6 +263,7 @@ fn dataflow(
     releases: &mut InputSession<DateTime, Release, Present>,
     dependencies: &mut InputSession<DateTime, Dependency, Present>,
     transitive: bool,
+    probe: &ProbeHandle<DateTime>,
     results: &Emitter<(QueryId, DateTime, isize)>,
 ) {
     type queries<'a> = stream![Query; Present];
@@ -558,5 +589,6 @@ fn dataflow(
         .distinct()
         .map(|(_version_id, query_id)| query_id)
         .consolidate()
+        .probe_with(probe)
         .collect_into(results);
 }
