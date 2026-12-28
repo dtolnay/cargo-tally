@@ -21,7 +21,6 @@
     clippy::needless_lifetimes,
     clippy::needless_pass_by_value,
     clippy::significant_drop_in_scrutinee,
-    clippy::struct_field_names,
     clippy::too_many_lines,
     clippy::uninlined_format_args,
     clippy::unseparated_literal_suffix
@@ -42,7 +41,6 @@ mod impls;
 pub mod matrix;
 pub(crate) mod max;
 pub(crate) mod present;
-mod refill;
 pub mod timestamp;
 pub mod version;
 
@@ -130,7 +128,7 @@ pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) ->
     let results = collection.emitter();
 
     let refill = BytesRefill {
-        logic: Arc::new(refill::new),
+        logic: Arc::new(|_size| unreachable!()),
         limit: None,
     };
     let allocators = ProcessBuilder::new_typed_vector(jobs, refill, None)
