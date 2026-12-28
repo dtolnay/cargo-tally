@@ -131,7 +131,6 @@ struct Index<'a> {
 
 pub(crate) fn run(
     db_dump: &DbDump,
-    jobs: usize,
     transitive: bool,
     queries: &[Query],
 ) -> Vec<(QueryId, DateTime, isize)> {
@@ -139,7 +138,7 @@ pub(crate) fn run(
 
     let next_query = AtomicUsize::new(0);
     let results = Mutex::new(Vec::new());
-    let threads = jobs.clamp(1, queries.len().max(1));
+    let threads = num_cpus::get().clamp(1, queries.len().clamp(1, 32));
     thread::scope(|scope| {
         for _ in 0..threads {
             scope.spawn(|| loop {

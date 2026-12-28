@@ -86,9 +86,9 @@ pub struct Predicate {
     pub req: Option<VersionReq>,
 }
 
-pub fn run(db_dump: DbDump, jobs: usize, transitive: bool, queries: &[Query]) -> Matrix {
+pub fn run(db_dump: DbDump, transitive: bool, queries: &[Query]) -> Matrix {
     let num_queries = queries.len();
-    let results = tally::run(&db_dump, jobs, transitive, queries);
+    let results = tally::run(&db_dump, transitive, queries);
     drop(db_dump);
 
     let mut time = DateTime::minimum();

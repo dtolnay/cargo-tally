@@ -10,7 +10,6 @@ Usage: cargo tally [options] queries...
 
 Options:
     --db <PATH>       Path to crates.io's database dump [default: ./db-dump.tar.gz]
-    --jobs, -j <N>    Number of threads to run differential dataflow
     --relative        Display as a fraction of total crates, not absolute number
     --transitive      Count transitive dependencies, not just direct dependencies
 ```

@@ -103,7 +103,7 @@ fn try_main(stderr: &mut StandardStream) -> Result<()> {
     let query_strings = opt.queries.iter().map(String::as_str);
     let queries = query::parse(query_strings, &crates)?;
     let instant = Instant::now();
-    let results = cargo_tally::run(db_dump, opt.jobs, opt.transitive, &queries);
+    let results = cargo_tally::run(db_dump, opt.transitive, &queries);
     if stderr_isatty {
         writeln!(stderr.trace(), "dataflow time: {:.2?}", instant.elapsed());
     }

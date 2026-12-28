@@ -13,7 +13,6 @@ use thiserror::Error;
 pub(crate) struct Opt {
     pub db: PathBuf,
     pub exclude: Vec<Regex>,
-    pub jobs: usize,
     pub relative: bool,
     pub title: Option<String>,
     pub transitive: bool,
@@ -35,13 +34,12 @@ https://github.com/dtolnay/cargo-tally
 {all-args}\
 ";
 
-fn app(jobs_help: &String) -> Command {
+fn app() -> Command {
     let mut app = Command::new("cargo-tally")
         .override_usage(USAGE)
         .help_template(TEMPLATE)
         .arg(arg_db())
         .arg(arg_exclude())
-        .arg(arg_jobs(jobs_help))
         .arg(arg_relative())
         .arg(arg_title())
         .arg(arg_transitive())
@@ -54,16 +52,12 @@ fn app(jobs_help: &String) -> Command {
 
 const DB: &str = "db";
 const EXCLUDE: &str = "exclude";
-const JOBS: &str = "jobs";
 const RELATIVE: &str = "relative";
 const TITLE: &str = "title";
 const TRANSITIVE: &str = "transitive";
 const QUERIES: &str = "queries";
 
 pub(crate) fn parse() -> Opt {
-    let default_jobs = num_cpus::get().min(32);
-    let jobs_help = format!("Number of threads [default: {}]", default_jobs);
-
     let mut args: Vec<_> = env::args_os().collect();
     if let Some(first) = args.first_mut() {
         *first = OsString::from("cargo-tally");
@@ -71,7 +65,7 @@ pub(crate) fn parse() -> Opt {
     if args.get(1).map(OsString::as_os_str) == Some(OsStr::new("tally")) {
         args.remove(1);
     }
-    let matches = app(&jobs_help).get_matches_from(args);
+    let matches = app().get_matches_from(args);
 
     let db = PathBuf::from(matches.get_one::<PathBuf>(DB).unwrap());
 
@@ -80,11 +74,6 @@ pub(crate) fn parse() -> Opt {
         .unwrap_or_default()
         .cloned()
         .collect();
-
-    let jobs = matches
-        .get_one::<usize>(JOBS)
-        .copied()
-        .unwrap_or(default_jobs);
 
     let title = matches.get_one::<String>(TITLE).map(String::clone);
 
@@ -100,7 +89,6 @@ pub(crate) fn parse() -> Opt {
     Opt {
         db,
         exclude,
-        jobs,
         relative,
         title,
         transitive,
@@ -126,16 +114,6 @@ fn arg_exclude() -> Arg {
         .value_name("REGEX")
         .value_parser(Regex::from_str)
         .help("Ignore a dependency coming from any crates matching regex")
-}
-
-fn arg_jobs(help: &String) -> Arg {
-    Arg::new(JOBS)
-        .long(JOBS)
-        .short('j')
-        .num_args(1)
-        .value_name("N")
-        .value_parser(usize::from_str)
-        .help(help)
 }
 
 fn arg_relative() -> Arg {
@@ -214,6 +192,5 @@ fn validate_query(string: &str) -> Result<String, Error> {
 
 #[test]
 fn test_cli() {
-    let jobs_help = String::new();
-    app(&jobs_help).debug_assert();
+    app().debug_assert();
 }
