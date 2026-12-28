@@ -5,7 +5,7 @@ use crate::cratemap::CrateMap;
 use cargo_tally::arena::Slice;
 use cargo_tally::dependency::DependencyKind;
 use cargo_tally::feature::{CrateFeature, DefaultFeatures, FeatureEnables, FeatureId};
-use cargo_tally::id::{CrateId, DependencyId, VersionId};
+use cargo_tally::id::{CrateId, VersionId};
 use cargo_tally::{DbDump, Dependency, Release};
 use std::collections::BTreeSet as Set;
 
@@ -41,25 +41,12 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
         used_version_numbers.insert((rel.crate_id, rel.num.clone()));
     }
 
-    let mut used_dependency_ids = Set::new();
-    for dep in &db_dump.dependencies {
-        used_dependency_ids.insert(dep.id);
-    }
-
     let mut next_version_id = VersionId(0);
     let mut next_version_id = || {
         while !used_version_ids.insert(next_version_id) {
             next_version_id.0 += 1;
         }
         next_version_id
-    };
-
-    let mut next_dependency_id = DependencyId(0);
-    let mut next_dependency_id = || {
-        while !used_dependency_ids.insert(next_dependency_id) {
-            next_dependency_id.0 += 1;
-        }
-        next_dependency_id
     };
 
     let releases = &mut db_dump.releases;
@@ -131,7 +118,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 features,
             };
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("futures").unwrap(),
                 req: version_req!(^0.1),
@@ -141,7 +127,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("lazy_static").unwrap(),
                 req: version_req!(^0.2),
@@ -151,7 +136,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -161,7 +145,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -171,7 +154,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-core").unwrap(),
                 req: version_req!(^0.1),
@@ -181,7 +163,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-io").unwrap(),
                 req: version_req!(^0.1),
@@ -202,7 +183,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 features,
             };
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("futures").unwrap(),
                 req: version_req!(^0.1),
@@ -212,7 +192,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("lazy_static").unwrap(),
                 req: version_req!(^0.2),
@@ -222,7 +201,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -232,7 +210,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -242,7 +219,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-core").unwrap(),
                 req: version_req!(^0.1),
@@ -252,7 +228,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-io").unwrap(),
                 req: version_req!(^0.1),
@@ -273,7 +248,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 features,
             };
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("futures").unwrap(),
                 req: version_req!(^0.1),
@@ -283,7 +257,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("lazy_static").unwrap(),
                 req: version_req!(^0.2),
@@ -293,7 +266,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -303,7 +275,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -313,7 +284,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-core").unwrap(),
                 req: version_req!(^0.1),
@@ -323,7 +293,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-io").unwrap(),
                 req: version_req!(^0.1),
@@ -344,7 +313,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 features,
             };
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("futures").unwrap(),
                 req: version_req!(^0.1),
@@ -354,7 +322,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("lazy_static").unwrap(),
                 req: version_req!(^0.2),
@@ -364,7 +331,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -374,7 +340,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -384,7 +349,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-core").unwrap(),
                 req: version_req!(^0.1),
@@ -394,7 +358,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-io").unwrap(),
                 req: version_req!(^0.1),
@@ -415,7 +378,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 features,
             };
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("futures").unwrap(),
                 req: version_req!(^0.1),
@@ -425,7 +387,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("lazy_static").unwrap(),
                 req: version_req!(^0.2),
@@ -435,7 +396,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -445,7 +405,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -455,7 +414,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-core").unwrap(),
                 req: version_req!(^0.1),
@@ -465,7 +423,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-io").unwrap(),
                 req: version_req!(^0.1),
@@ -486,7 +443,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 features,
             };
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("futures").unwrap(),
                 req: version_req!(^0.1),
@@ -496,7 +452,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("lazy_static").unwrap(),
                 req: version_req!(^0.2),
@@ -506,7 +461,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -516,7 +470,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -526,7 +479,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-core").unwrap(),
                 req: version_req!(^0.1),
@@ -536,7 +488,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-io").unwrap(),
                 req: version_req!(^0.1),
@@ -557,7 +508,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 features,
             };
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("futures").unwrap(),
                 req: version_req!(^0.1),
@@ -567,7 +517,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("lazy_static").unwrap(),
                 req: version_req!(^0.2),
@@ -577,7 +526,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -587,7 +535,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -597,7 +544,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-core").unwrap(),
                 req: version_req!(^0.1),
@@ -607,7 +553,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-io").unwrap(),
                 req: version_req!(^0.1),
@@ -628,7 +573,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 features,
             };
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("futures").unwrap(),
                 req: version_req!(^0.1),
@@ -638,7 +582,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("lazy_static").unwrap(),
                 req: version_req!(^0.2),
@@ -648,7 +591,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -658,7 +600,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.4),
@@ -668,7 +609,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-core").unwrap(),
                 req: version_req!(^0.1),
@@ -678,7 +618,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-io").unwrap(),
                 req: version_req!(^0.1),
@@ -699,7 +638,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 features,
             };
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("futures").unwrap(),
                 req: version_req!(^0.1),
@@ -709,7 +647,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("lazy_static").unwrap(),
                 req: version_req!(^1.0),
@@ -719,7 +656,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.6),
@@ -729,7 +665,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("quickcheck").unwrap(),
                 req: version_req!(^0.6),
@@ -739,7 +674,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Normal,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-core").unwrap(),
                 req: version_req!(^0.1),
@@ -749,7 +683,6 @@ pub(crate) fn mend_releases(db_dump: &mut DbDump, crates: &CrateMap) {
                 kind: DependencyKind::Dev,
             });
             db_dump.dependencies.push(Dependency {
-                id: next_dependency_id(),
                 version_id: release.id,
                 crate_id: crates.id("tokio-io").unwrap(),
                 req: version_req!(^0.1),

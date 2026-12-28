@@ -6,7 +6,7 @@ use cargo_tally::dependency::DependencyKind;
 use cargo_tally::feature::{
     CrateFeature, DefaultFeatures, FeatureEnables, FeatureId, FeatureNames,
 };
-use cargo_tally::id::{CrateId, DependencyId, VersionId};
+use cargo_tally::id::{CrateId, VersionId};
 use cargo_tally::timestamp::DateTime;
 use cargo_tally::version::{Version, VersionReq};
 use cargo_tally::{DbDump, Dependency, Release};
@@ -25,7 +25,8 @@ pub(crate) fn load(path: impl AsRef<Path>) -> Result<(DbDump, CrateMap)> {
     let mut dependencies: Vec<Dependency> = Vec::new();
     let mut release_features: Vec<Vec<(FeatureId, Vec<CrateFeature>, Vec<CrateFeature>)>> =
         Vec::new();
-    let mut dep_renames: Map<DependencyId, String> = Map::new();
+    // Keyed by index into `dependencies`.
+    let mut dep_renames: Map<usize, String> = Map::new();
     let mut dep_renames_resolve: Map<(VersionId, FeatureId), CrateId> = Map::new();
     let feature_names = RefCell::new(FeatureNames::new());
 
@@ -99,7 +100,6 @@ pub(crate) fn load(path: impl AsRef<Path>) -> Result<(DbDump, CrateMap)> {
             });
         })
         .dependencies(|row| {
-            let dependency_id = DependencyId::from(row.id);
             let version_id = VersionId::from(row.version_id);
             let crate_id = CrateId::from(row.crate_id);
             let feature_id = if row.optional {
@@ -124,10 +124,9 @@ pub(crate) fn load(path: impl AsRef<Path>) -> Result<(DbDump, CrateMap)> {
                 let mut feature_names = feature_names.borrow_mut();
                 dep_renames_resolve
                     .insert((version_id, feature_names.id(&explicit_name)), crate_id);
-                dep_renames.insert(dependency_id, explicit_name);
+                dep_renames.insert(dependencies.len(), explicit_name);
             }
             dependencies.push(Dependency {
-                id: dependency_id,
                 version_id,
                 crate_id,
                 req: VersionReq::from(row.req),
@@ -186,9 +185,9 @@ pub(crate) fn load(path: impl AsRef<Path>) -> Result<(DbDump, CrateMap)> {
         release.features = Slice::new(&feature_buffer);
         feature_buffer.clear();
     }
-    for dep in &mut dependencies {
+    for (i, dep) in dependencies.iter_mut().enumerate() {
         if dep.feature_id == FeatureId::TBD {
-            dep.feature_id = feature_names.id(match dep_renames.get(&dep.id) {
+            dep.feature_id = feature_names.id(match dep_renames.get(&i) {
                 Some(explicit_name) => explicit_name,
                 None => crates.name(dep.crate_id).unwrap(),
             });
